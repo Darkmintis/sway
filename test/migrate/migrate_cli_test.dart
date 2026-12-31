@@ -9,9 +9,11 @@ void main() {
   final migrateBin = p.join(root, 'bin', 'migrate.dart');
 
   Future<ProcessResult> runMigrate(List<String> args) {
+    // Use the SDK running the tests, not whatever `dart` is on PATH.
     // `dart` is a batch file on Windows, so it needs a shell there.
+    final flutterRoot = Platform.environment['FLUTTER_ROOT'];
     return Process.run(
-      'dart',
+      flutterRoot == null ? 'dart' : p.join(flutterRoot, 'bin', 'dart'),
       ['run', migrateBin, ...args],
       runInShell: Platform.isWindows,
     );
@@ -80,9 +82,9 @@ void main() {
       ]);
 
       expect(result.exitCode, 0, reason: result.stderr.toString());
-      final data =
-          json.decode(File(p.join(out.path, 'en.sway.json')).readAsStringSync())
-              as Map<String, dynamic>;
+      final data = json.decode(
+        File(p.join(out.path, 'en.sway.json')).readAsStringSync(),
+      ) as Map<String, dynamic>;
       final home = data['home'] as Map<String, dynamic>;
       final items = data['items'] as Map<String, dynamic>;
       expect(home['welcome'], 'Hello, {arg1}!');
@@ -112,9 +114,9 @@ void main() {
       ]);
 
       expect(result.exitCode, 0, reason: result.stderr.toString());
-      final data =
-          json.decode(File(p.join(out.path, 'en.sway.json')).readAsStringSync())
-              as Map<String, dynamic>;
+      final data = json.decode(
+        File(p.join(out.path, 'en.sway.json')).readAsStringSync(),
+      ) as Map<String, dynamic>;
       final home = data['home'] as Map<String, dynamic>;
       final items = data['items'] as Map<String, dynamic>;
       expect(home['welcome'], 'Hello, {name}!');
