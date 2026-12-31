@@ -17,3 +17,6 @@ pubspec.lock
 .local/
 
 graphify-out/
+
+# Left behind only if a test is interrupted
+test/**/out_*/

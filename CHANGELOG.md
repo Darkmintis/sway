@@ -2,12 +2,45 @@
 
 All notable changes to this project will be documented in this file.
 
-## [Unreleased]
+## [0.4.0] - 2026-12-31
+
+### Breaking
+
+- Requires Flutter 3.47 / Dart 3.13. The overlay is built with `material_ui`.
+- The bubble and panel use their own theme instead of the app's colors.
+- Codegen now stops on input it used to accept and then break on or drop:
+  reserved-word keys, numbers, lists and `null` values, placeholders the base
+  locale does not have, a plural translated as a string (or the reverse),
+  duplicate keys, and file names that are not locale codes.
+- Plural categories now follow CLDR through `package:intl`. Visible changes
+  include Ukrainian and many other languages gaining `few`/`many`, `0` being
+  `one` in French and Portuguese, and Arabic `100` being `other`.
+- `zero` in a plural now shows for `count == 0` in every language.
+- Locale codes are normalised: `pt-BR.sway.json` is `pt_BR`.
+
+### Added
+
+- `dart run sway:codegen --watch`.
+- Exact plural forms (`=0`, `=1`, `=5`, ...).
+- Region and script locales (`pt_BR`, `zh_Hant`, `ar_EG`) in codegen,
+  `forLocale`, plural rules and RTL detection.
+- `dart run sway:migrate --base-locale`.
 
 ### Fixed
 
-- `ParsedLocaleFile.load` now reads the locale correctly from paths that use
-  forward slashes on Windows.
+- Generated code no longer fails to compile for multi-line strings, `{n}px`
+  style placeholders, class-name collisions, the Icelandic locale or missing
+  strings with placeholders under the `key` fallback.
+- Generated files no longer raise analyzer or formatter complaints in apps.
+- Codegen only deletes stale part files that it generated itself.
+- Duplicate JSON keys are detected (they previously passed validation).
+- Migration no longer overwrites `app_en_US` with `app_es_US`, turns slang's
+  `strings_de` into a locale of that name, or silently drops lists, text
+  around an ICU plural, `${name}` interpolation and easy_localization `{}`
+  inside plurals. Everything not converted is reported.
+- The overlay panel no longer throws on very small screens.
+- README and integration guide put `SwayScope` in `MaterialApp.builder`, so
+  `context.t` works on pushed routes.
 
 ### Changed
 

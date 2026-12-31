@@ -4,8 +4,6 @@ Use Sway's floating locale switcher **without** adopting Sway JSON or codegen.
 
 This is the zero-commitment entry point: keep `AppLocalizations`, `easy_localization`, or slang, and add a debug bubble for instant locale + RTL preview.
 
-**Stability (0.2.x):** overlay-only is the supported production path. Full ARB → Sway JSON remains early - evaluate separately.
-
 ## Install
 
 ```bash

@@ -44,7 +44,9 @@ Rules:
 - Keys must be valid Dart identifiers (`^[a-zA-Z][a-zA-Z0-9_]*$`).
 - Nesting matches the generated API (`home.welcome` → `t.home.welcome`).
 - Plural objects use CLDR categories; `other` is required.
-- Placeholders use `{name}` syntax.
+- Placeholders use `{name}` syntax and start with a letter.
+- Exact plural forms (`=0`, `=1`, ...) are allowed next to the categories.
+- File names are locale codes: `en`, `pt_BR`, `zh_Hant`.
 
 ## 3. Optional config
 
@@ -83,15 +85,20 @@ final translations = SwayTranslations.forLocale(_locale);
 return MaterialApp(
   locale: _locale,
   supportedLocales: SwayTranslations.supportedLocales,
-  home: SwayScope(
+  localizationsDelegates: GlobalMaterialLocalizations.delegates,
+  // `builder` sits above the Navigator, so every route sees the SwayScope.
+  builder: (context, child) => SwayScope(
     translations: translations,
-    child: SwayOverlay(
+    child: Sway.debugOverlay(
       adapter: adapter, // SwayFormatAdapter
-      child: const HomePage(),
+      child: child!,
     ),
   ),
+  home: const HomePage(),
 );
 ```
+
+Do not put `SwayScope` in `home:`: pushed routes are not below it.
 
 ## 6. Use strings
 
@@ -119,7 +126,7 @@ late final adapter = SwayFormatAdapter(
 );
 ```
 
-Use **one** adapter instance for both the app and `SwayOverlay` so the bubble badge stays in sync.
+Use **one** adapter instance for both the app and the overlay so the bubble badge stays in sync.
 
 ## 8. Coming from ARB / another library
 

@@ -13,11 +13,9 @@ Runnable demo for the [sway](https://pub.dev/packages/sway) package.
 
 ## Run
 
-From the **package root**:
-
 ```bash
-dart run sway:codegen --config example/lib/i18n/sway.config.json
 cd example
+dart run sway:codegen
 flutter run
 ```
 
