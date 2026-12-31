@@ -1,5 +1,5 @@
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sway/src/overlay/force_rebuild_scope.dart';
 import 'package:sway/src/overlay/locale_adapter.dart';

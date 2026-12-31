@@ -1,8 +1,8 @@
 name: sway
 description: >-
-  Type-safe Flutter localization with an instant in-app locale switcher and
-  zero-friction migration from ARB, easy_localization, and slang.
-version: 0.3.1
+  Type-safe Flutter localization from nested JSON, an in-app locale and RTL
+  switcher for debugging, and migration from ARB, easy_localization and slang.
+version: 0.4.0
 homepage: https://github.com/Darkmintis/sway
 repository: https://github.com/Darkmintis/sway
 issue_tracker: https://github.com/Darkmintis/sway/issues
@@ -20,14 +20,16 @@ screenshots:
     path: branding/demo.gif
 
 environment:
-  sdk: ">=3.4.0 <4.0.0"
-  flutter: ">=3.22.0"
+  sdk: ^3.13.0
+  flutter: ">=3.47.0"
 
 dependencies:
   flutter:
     sdk: flutter
   flutter_localizations:
     sdk: flutter
+  intl: ^0.20.2
+  material_ui: ^1.14.0
   path: ^1.9.0
 
 dev_dependencies:

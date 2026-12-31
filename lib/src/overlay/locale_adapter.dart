@@ -36,11 +36,10 @@ class SwayFormatAdapter extends SwayLocaleAdapter {
 
   /// Creates a [SwayFormatAdapter].
   SwayFormatAdapter({
-    required List<Locale> supportedLocales,
-    required Locale currentLocale,
+    required this._supportedLocales,
+    required this._currentLocale,
     required this.onLocaleChange,
-  })  : _supportedLocales = supportedLocales,
-        _currentLocale = currentLocale;
+  });
 
   @override
   List<Locale> get supportedLocales => List.unmodifiable(_supportedLocales);
@@ -70,9 +69,9 @@ class EasyLocalizationAdapter extends SwayLocaleAdapter {
   /// Creates an [EasyLocalizationAdapter].
   EasyLocalizationAdapter({
     required this.supportedLocales,
-    required Locale currentLocale,
+    required this._currentLocale,
     required this.onLocaleChange,
-  }) : _currentLocale = currentLocale;
+  });
 
   @override
   Locale get currentLocale => _currentLocale;
@@ -99,9 +98,9 @@ class IntlAdapter extends SwayLocaleAdapter {
   /// Creates an [IntlAdapter].
   IntlAdapter({
     required this.supportedLocales,
-    required Locale currentLocale,
+    required this._currentLocale,
     required this.onLocaleChange,
-  }) : _currentLocale = currentLocale;
+  });
 
   @override
   Locale get currentLocale => _currentLocale;
@@ -128,9 +127,9 @@ class ManualAdapter extends SwayLocaleAdapter {
   /// Creates a [ManualAdapter].
   ManualAdapter({
     required this.supportedLocales,
-    required Locale currentLocale,
+    required this._currentLocale,
     required this.onLocaleChange,
-  }) : _currentLocale = currentLocale;
+  });
 
   @override
   Locale get currentLocale => _currentLocale;
@@ -165,9 +164,9 @@ class ListenableLocaleAdapter extends SwayLocaleAdapter {
   ListenableLocaleAdapter({
     required this.localeListenable,
     required this.getLocale,
-    required void Function(Locale locale) setLocale,
+    required this._setLocale,
     required this.supportedLocales,
-  }) : _setLocale = setLocale {
+  }) {
     localeListenable.addListener(_onExternalChange);
   }
 

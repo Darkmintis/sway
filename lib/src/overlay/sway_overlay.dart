@@ -2,7 +2,7 @@ library;
 
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../shared/locale_meta.dart';
 import 'force_rebuild_scope.dart';
@@ -23,6 +23,41 @@ const double _kDefaultLowerBand = 0.55;
 /// ponytail: process-local only (survives hot reload, not process kill).
 /// Upgrade: shared_preferences if QA needs cross-process restore.
 Offset? _persistedBubblePosition;
+
+const Color _kSeedColor = Color(0xFF4F46E5);
+
+String _codeOf(Locale locale) => locale.toLanguageTag().replaceAll('-', '_');
+
+/// Gives the bubble and panel their own theme and English Material strings, so
+/// they work in any host: `material_ui`, legacy `flutter/material.dart` or
+/// plain `WidgetsApp`. The host app's widgets are not affected.
+class _ToolScope extends StatelessWidget {
+  final Widget child;
+
+  const _ToolScope({required this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    // Keep the host's direction: the English localizations below are LTR.
+    final direction = Directionality.of(context);
+    return Theme(
+      data: ThemeData(
+        colorScheme: ColorScheme.fromSeed(
+          seedColor: _kSeedColor,
+          brightness: MediaQuery.platformBrightnessOf(context),
+        ),
+      ),
+      child: Localizations(
+        locale: const Locale('en'),
+        delegates: const [
+          DefaultWidgetsLocalizations.delegate,
+          DefaultMaterialLocalizations.delegate,
+        ],
+        child: Directionality(textDirection: direction, child: child),
+      ),
+    );
+  }
+}
 
 /// A floating, draggable locale-switching overlay for development.
 ///
@@ -76,11 +111,11 @@ class SwayOverlay extends StatefulWidget {
 
   /// Creates a disabled [SwayOverlay] (no button rendered).
   const SwayOverlay.disabled({super.key, required this.child})
-      : adapter = null,
-        enabled = false,
-        enableInRelease = false,
-        disabled = true,
-        debugOnly = false;
+    : adapter = null,
+      enabled = false,
+      enableInRelease = false,
+      disabled = true,
+      debugOnly = false;
 
   @override
   State<SwayOverlay> createState() => _SwayOverlayState();
@@ -103,11 +138,11 @@ class _SwayOverlayState extends State<SwayOverlay> {
   Timer? _longPressTimer;
 
   SwayActivation get _activation => SwayActivation.resolve(
-        // ignore: deprecated_member_use_from_same_package
-        enabled: widget.enabled && !widget.disabled,
-        enableInRelease: widget.enableInRelease,
-        debugOnly: widget.debugOnly,
-      );
+    // ignore: deprecated_member_use_from_same_package
+    enabled: widget.enabled && !widget.disabled,
+    enableInRelease: widget.enableInRelease,
+    debugOnly: widget.debugOnly,
+  );
 
   bool get _modeAllowsOverlay => _activation.active;
 
@@ -341,16 +376,20 @@ class _SwayOverlayState extends State<SwayOverlay> {
     final media = MediaQuery.of(context);
     _ensurePosition(media);
     if (_position == null) return const SizedBox.shrink();
-    final theme = Theme.of(context);
     final locale = _controller?.currentLocale;
     final code = (locale?.languageCode ?? '?').toUpperCase();
-    final bubble = _buildBubble(theme, code, _activation.showReleaseWarning);
+    final release = _activation.showReleaseWarning;
+    final bubble = _ToolScope(
+      child: Builder(
+        builder: (context) => _buildBubble(Theme.of(context), code, release),
+      ),
+    );
     final at = _clampToBounds(_position!, media);
 
     return Positioned(
       left: at.dx,
       top: at.dy,
-      child: _activation.showReleaseWarning
+      child: release
           ? Semantics(label: 'Sway active in release build', child: bubble)
           : bubble,
     );
@@ -417,39 +456,44 @@ class _SwayOverlayState extends State<SwayOverlay> {
   }
 
   Widget _buildList(BuildContext context) {
+    return _ToolScope(child: Builder(builder: _buildPanel));
+  }
+
+  Widget _buildPanel(BuildContext context) {
     if (_controller == null) return const SizedBox.shrink();
     final controller = _controller!;
     final locales = controller.supportedLocales;
     final filtered = _searchQuery.isEmpty
         ? locales
         : locales.where((l) {
-            final name = SwayLocaleMeta.fromLanguageCode(
-              l.languageCode,
-            ).displayName.toLowerCase();
+            final name = SwayLocaleMeta.fromLanguageCode(_codeOf(l)).displayName
+                .toLowerCase();
             final q = _searchQuery.toLowerCase();
-            return name.contains(q) || l.languageCode.contains(q);
+            return name.contains(q) || _codeOf(l).toLowerCase().contains(q);
           }).toList();
     final screen = MediaQuery.sizeOf(context);
     final showSearch = locales.length > 8;
-    final panelHeight = (showSearch ? 56.0 : 0) +
+    final panelHeight =
+        (showSearch ? 56.0 : 0) +
         52 + // force toggles
         (filtered.length * 48.0).clamp(48.0, screen.height * 0.35) +
         8;
 
-    final listLeft = (_position!.dx).clamp(
-      _kEdgeMargin,
+    // On very small screens the upper bound can fall below the margin, which
+    // `clamp` rejects.
+    double fit(double value, double max) =>
+        value.clamp(_kEdgeMargin, max < _kEdgeMargin ? _kEdgeMargin : max);
+    final listLeft = fit(
+      _position!.dx,
       screen.width - _kPanelWidth - _kEdgeMargin,
     );
     final preferAbove = _position!.dy > panelHeight + 16;
-    final listTop = preferAbove
-        ? (_position!.dy - 8 - panelHeight).clamp(
-            _kEdgeMargin,
-            screen.height - panelHeight - _kEdgeMargin,
-          )
-        : (_position!.dy + _kBubbleSize + 8).clamp(
-            _kEdgeMargin,
-            screen.height - panelHeight - _kEdgeMargin,
-          );
+    final listTop = fit(
+      preferAbove
+          ? _position!.dy - 8 - panelHeight
+          : _position!.dy + _kBubbleSize + 8,
+      screen.height - panelHeight - _kEdgeMargin,
+    );
 
     final theme = Theme.of(context);
 
@@ -477,6 +521,11 @@ class _SwayOverlayState extends State<SwayOverlay> {
                     Padding(
                       padding: const EdgeInsets.fromLTRB(12, 10, 12, 4),
                       child: TextField(
+                        // The selection menu would open outside [_ToolScope].
+                        enableInteractiveSelection: false,
+                        contextMenuBuilder: null,
+                        magnifierConfiguration:
+                            TextMagnifierConfiguration.disabled,
                         decoration: InputDecoration(
                           isDense: true,
                           hintText: 'Filter locales',
@@ -542,13 +591,13 @@ class _SwayOverlayState extends State<SwayOverlay> {
                         final locale = filtered[index];
                         final isActive = locale == controller.currentLocale;
                         final meta = SwayLocaleMeta.fromLanguageCode(
-                          locale.languageCode,
+                          _codeOf(locale),
                         );
                         return ListTile(
                           dense: true,
                           title: Text(meta.displayName),
                           subtitle: Text(
-                            locale.languageCode,
+                            _codeOf(locale),
                             style: theme.textTheme.labelSmall,
                           ),
                           trailing: isActive

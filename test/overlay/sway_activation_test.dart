@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sway/src/overlay/sway_activation.dart';
 import 'package:sway/sway.dart';
@@ -9,14 +9,13 @@ SwayActivation _resolve({
   bool debugOnly = false,
   required bool release,
   bool debug = false,
-}) =>
-    SwayActivation.resolve(
-      enabled: enabled,
-      enableInRelease: enableInRelease,
-      debugOnly: debugOnly,
-      isReleaseMode: release,
-      isDebugMode: debug,
-    );
+}) => SwayActivation.resolve(
+  enabled: enabled,
+  enableInRelease: enableInRelease,
+  debugOnly: debugOnly,
+  isReleaseMode: release,
+  isDebugMode: debug,
+);
 
 void main() {
   tearDown(SwayActivation.resetForTest);
@@ -85,9 +84,7 @@ void main() {
       expect(find.byIcon(Icons.translate_rounded), findsNothing);
     });
 
-    testWidgets('enableInRelease shows bubble with red border', (
-      tester,
-    ) async {
+    testWidgets('enableInRelease shows bubble with red border', (tester) async {
       await pump(tester, optIn: true);
       expect(find.byIcon(Icons.translate_rounded), findsOneWidget);
       expect(_redBorder, findsOneWidget);
@@ -96,10 +93,7 @@ void main() {
       // Badge is painted after (above) the bordered circle, not inside it.
       final badge = find.byKey(const ValueKey('sway-locale-badge'));
       expect(badge, findsOneWidget);
-      expect(
-        find.descendant(of: _redBorder, matching: badge),
-        findsNothing,
-      );
+      expect(find.descendant(of: _redBorder, matching: badge), findsNothing);
       expect(find.text('EN'), findsOneWidget);
     });
   });

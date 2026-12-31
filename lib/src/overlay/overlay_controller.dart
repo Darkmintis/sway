@@ -21,13 +21,11 @@ class OverlayController extends ChangeNotifier {
   OverlayController({
     required SwayLocaleAdapter adapter,
     Locale? initialLocale,
-    bool forceRtl = false,
-    bool forceLtr = false,
-  })  : _adapter = adapter,
-        _forcedLocale = initialLocale ?? adapter.currentLocale,
-        _forceRtl = forceRtl,
-        _forceLtr = forceLtr,
-        _isExpanded = false {
+    this._forceRtl = false,
+    this._forceLtr = false,
+  }) : _adapter = adapter,
+       _forcedLocale = initialLocale ?? adapter.currentLocale,
+       _isExpanded = false {
     _adapter.addListener(_onAdapterChanged);
   }
 

@@ -121,7 +121,8 @@ class _SwayDebugOverlayHostState extends State<_SwayDebugOverlayHost> {
   @override
   void didUpdateWidget(_SwayDebugOverlayHost oldWidget) {
     super.didUpdateWidget(oldWidget);
-    final shouldRebind = widget.adapter != oldWidget.adapter ||
+    final shouldRebind =
+        widget.adapter != oldWidget.adapter ||
         widget.localeListenable != oldWidget.localeListenable ||
         widget.getLocale != oldWidget.getLocale ||
         widget.setLocale != oldWidget.setLocale ||

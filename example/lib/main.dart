@@ -1,5 +1,4 @@
-import 'package:flutter/material.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:sway/sway.dart';
 
 import 'i18n/sway.g.dart';
@@ -44,11 +43,7 @@ class ExampleAppState extends State<ExampleApp> {
       debugShowCheckedModeBanner: false,
       locale: _locale,
       supportedLocales: SwayTranslations.supportedLocales,
-      localizationsDelegates: const [
-        GlobalMaterialLocalizations.delegate,
-        GlobalWidgetsLocalizations.delegate,
-        GlobalCupertinoLocalizations.delegate,
-      ],
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
       theme: ThemeData(
         colorSchemeSeed: _brandSeed,
         useMaterial3: true,

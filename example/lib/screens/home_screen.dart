@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../i18n/sway.g.dart';
 import 'profile_screen.dart';
@@ -20,11 +20,7 @@ class HomeScreen extends StatelessWidget {
     return Scaffold(
       body: IndexedStack(
         index: tabIndex,
-        children: const [
-          _HomeTab(),
-          SettingsScreen(),
-          ProfileScreen(),
-        ],
+        children: const [_HomeTab(), SettingsScreen(), ProfileScreen()],
       ),
       bottomNavigationBar: NavigationBar(
         selectedIndex: tabIndex,
@@ -101,8 +97,9 @@ class _HomeTabState extends State<_HomeTab> {
           Row(
             children: [
               IconButton.filledTonal(
-                onPressed:
-                    _itemCount > 0 ? () => setState(() => _itemCount--) : null,
+                onPressed: _itemCount > 0
+                    ? () => setState(() => _itemCount--)
+                    : null,
                 icon: const Icon(Icons.remove),
               ),
               Expanded(
@@ -116,8 +113,9 @@ class _HomeTabState extends State<_HomeTab> {
                 ),
               ),
               IconButton.filledTonal(
-                onPressed:
-                    _itemCount < 20 ? () => setState(() => _itemCount++) : null,
+                onPressed: _itemCount < 20
+                    ? () => setState(() => _itemCount++)
+                    : null,
                 icon: const Icon(Icons.add),
               ),
             ],

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../i18n/sway.g.dart';
 
@@ -52,9 +52,8 @@ class ProfileScreen extends StatelessWidget {
           const SizedBox(height: 24),
           FilledButton.tonal(
             onPressed: () {
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(content: Text(t.profile.editProfile)),
-              );
+              ScaffoldMessenger.of(context)
+                  .showSnackBar(SnackBar(content: Text(t.profile.editProfile)));
             },
             child: Text(t.profile.editProfile),
           ),

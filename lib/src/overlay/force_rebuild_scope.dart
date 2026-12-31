@@ -7,6 +7,8 @@ library;
 
 import 'package:flutter/widgets.dart';
 
+import '../format/rtl_table.dart';
+
 /// Wraps the app's `MaterialApp`/`WidgetsApp` to guarantee a full
 /// `Localizations` + `Directionality` remount on locale change.
 ///
@@ -44,8 +46,8 @@ class _ForceRebuildScopeState extends State<ForceRebuildScope> {
     final direction = widget.forceRtl
         ? TextDirection.rtl
         : widget.forceLtr
-            ? TextDirection.ltr
-            : _directionForLocale(widget.locale);
+        ? TextDirection.ltr
+        : _directionForLocale(widget.locale);
 
     // Key forces full remount on any locale/direction change
     return KeyedSubtree(
@@ -57,8 +59,7 @@ class _ForceRebuildScopeState extends State<ForceRebuildScope> {
   }
 
   TextDirection _directionForLocale(Locale locale) {
-    const rtlCodes = {'ar', 'he', 'fa', 'ur', 'ps', 'sd', 'yi', 'dv', 'ckb'};
-    return rtlCodes.contains(locale.languageCode.toLowerCase())
+    return isRtlLanguage(locale.toLanguageTag())
         ? TextDirection.rtl
         : TextDirection.ltr;
   }
