@@ -236,7 +236,7 @@ class SwayScope extends InheritedWidget {
 
 /// Shorthand accessors for generated translations.
 extension SwayTranslationsX on BuildContext {
-  /// Shorthand: `context.t.home.welcome(name: 'Dipesh')`.
+  /// Shorthand: `context.t.home.welcome(name: 'Darkmintis')`.
   SwayTranslations get t => SwayTranslations.of(this);
 
   /// Longhand alias of [t].

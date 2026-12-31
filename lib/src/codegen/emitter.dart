@@ -247,7 +247,7 @@ class SwayEmitter {
     buffer.writeln('/// Shorthand accessors for generated translations.');
     buffer.writeln('extension SwayTranslationsX on BuildContext {');
     buffer.writeln(
-      '  /// Shorthand: `context.t.home.welcome(name: \'Dipesh\')`.',
+      '  /// Shorthand: `context.t.home.welcome(name: \'Darkmintis\')`.',
     );
     buffer.writeln('  SwayTranslations get t => SwayTranslations.of(this);');
     buffer.writeln();

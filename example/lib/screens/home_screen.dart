@@ -78,7 +78,7 @@ class _HomeTabState extends State<_HomeTab> {
           ),
           const SizedBox(height: 8),
           Text(
-            t.home.welcome(name: 'Dipesh'),
+            t.home.welcome(name: 'Darkmintis'),
             style: theme.textTheme.headlineMedium?.copyWith(
               fontWeight: FontWeight.w600,
             ),

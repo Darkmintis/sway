@@ -28,7 +28,7 @@ class ProfileScreen extends StatelessWidget {
           const SizedBox(height: 16),
           Center(
             child: Text(
-              'Dipesh Mahat',
+              'Darkmintis',
               style: theme.textTheme.headlineSmall?.copyWith(
                 fontWeight: FontWeight.w600,
               ),
@@ -36,7 +36,7 @@ class ProfileScreen extends StatelessWidget {
           ),
           Center(
             child: Text(
-              'dipesh@darkmintis.com',
+              'darkmintis@example.com',
               style: theme.textTheme.bodyMedium?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
               ),
@@ -64,7 +64,7 @@ class ProfileScreen extends StatelessWidget {
             leading: const Icon(Icons.badge_outlined),
             title: Text(t.profile.name),
             trailing: Text(
-              'Dipesh Mahat',
+              'Darkmintis',
               style: TextStyle(color: theme.colorScheme.onSurfaceVariant),
             ),
           ),
@@ -73,7 +73,7 @@ class ProfileScreen extends StatelessWidget {
             leading: const Icon(Icons.email_outlined),
             title: Text(t.profile.email),
             trailing: Text(
-              'dipesh@darkmintis.com',
+              'darkmintis@example.com',
               style: TextStyle(color: theme.colorScheme.onSurfaceVariant),
             ),
           ),

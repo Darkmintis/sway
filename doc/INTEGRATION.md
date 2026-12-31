@@ -98,7 +98,7 @@ return MaterialApp(
 ```dart
 final t = context.t;
 
-Text(t.home.welcome(name: 'Dipesh'));
+Text(t.home.welcome(name: 'Darkmintis'));
 Text(t.home.itemCount(count: items.length));
 Text(t.settings.title);
 ```

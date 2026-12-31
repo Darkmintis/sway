@@ -91,7 +91,7 @@ class HomePage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.t; // shorthand
-    return Text(t.home.welcome(name: 'Dipesh'));
+    return Text(t.home.welcome(name: 'Darkmintis'));
   }
 }
 ```
