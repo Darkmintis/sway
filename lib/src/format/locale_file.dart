@@ -7,6 +7,7 @@ import 'dart:io';
 import 'package:path/path.dart' as p;
 
 import 'exceptions.dart';
+import 'locale_id.dart';
 
 /// Represents a parsed Sway locale file.
 class ParsedLocaleFile {
@@ -86,39 +87,66 @@ class ParsedLocaleFile {
         filePath: path,
       );
     }
-    // Handle multi-part language codes like `pt_BR.sway.json`
-    final codeParts = parts.sublist(0, parts.length - 2);
-    return codeParts.join('.');
+    // `pt_BR.sway.json` and `pt-BR.sway.json` both mean `pt_BR`.
+    final stem = parts.sublist(0, parts.length - 2).join('.');
+    final locale = SwayLocaleId.tryParse(stem);
+    if (locale == null) {
+      throw SwayJsonParseException(
+        '"$stem" is not a locale code. Use names like en.sway.json, '
+        'pt_BR.sway.json or zh_Hant.sway.json',
+        filePath: path,
+      );
+    }
+    return locale.code;
   }
 
-  /// Detects duplicate keys in raw JSON string content.
+  /// Detects keys defined more than once in the same object of a JSON string.
   ///
-  /// Returns a list of duplicate key paths found.
+  /// `json.decode` silently keeps the last value, so this scans the source.
+  /// Returns the dot-separated paths of duplicated keys.
   static List<String> detectDuplicateKeys(String content) {
-    final duplicates = <String>[];
-    final lines = content.split('\n');
-    final keyStack = <String>[];
-    final keyCounts = <String, int>{};
+    final duplicates = <String>{};
+    // One entry per open object or array; `null` marks an array.
+    final scopes = <({Set<String>? keys, String path})>[];
+    var lastKey = '';
 
-    for (final line in lines) {
-      final trimmed = line.trim();
-      final keyMatch = RegExp(r'^"([^"]+)"\s*:').firstMatch(trimmed);
-      if (keyMatch != null) {
-        final key = keyMatch.group(1)!;
-        keyStack.add(key);
-        final fullPath = keyStack.join('.');
-        keyCounts[fullPath] = (keyCounts[fullPath] ?? 0) + 1;
+    var i = 0;
+    while (i < content.length) {
+      final char = content[i];
+      if (char == '{' || char == '[') {
+        final parent = scopes.isEmpty ? '' : scopes.last.path;
+        final path = lastKey.isEmpty
+            ? parent
+            : (parent.isEmpty ? lastKey : '$parent.$lastKey');
+        scopes.add((keys: char == '{' ? <String>{} : null, path: path));
+        lastKey = '';
+      } else if (char == '}' || char == ']') {
+        if (scopes.isNotEmpty) scopes.removeLast();
+        lastKey = '';
+      } else if (char == ',') {
+        lastKey = '';
+      } else if (char == '"') {
+        var end = i + 1;
+        while (end < content.length && content[end] != '"') {
+          end += content[end] == r'\' ? 2 : 1;
+        }
+        if (end >= content.length) break;
+        var next = end + 1;
+        while (next < content.length && ' \t\r\n'.contains(content[next])) {
+          next++;
+        }
+        final keys = scopes.isEmpty ? null : scopes.last.keys;
+        if (keys != null && next < content.length && content[next] == ':') {
+          lastKey = json.decode(content.substring(i, end + 1)) as String;
+          if (!keys.add(lastKey)) {
+            final path = scopes.last.path;
+            duplicates.add(path.isEmpty ? lastKey : '$path.$lastKey');
+          }
+        }
+        i = end;
       }
-      if (trimmed == '}' || trimmed.endsWith('},')) {
-        if (keyStack.isNotEmpty) keyStack.removeLast();
-      }
+      i++;
     }
-
-    for (final entry in keyCounts.entries) {
-      if (entry.value > 1) {
-        duplicates.add(entry.key);
-      }
-    }
-    return duplicates;
+    return duplicates.toList();
   }
 }

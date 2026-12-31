@@ -1,22 +1,26 @@
 /// Sway codegen CLI — generates type-safe Dart from `.sway.json` files.
 ///
-/// Usage: `dart run sway:codegen [--input <dir>] [--output <file>] [--config <file>]`
+/// Usage: `dart run sway:codegen [--input <dir>] [--output <file>] [--config <file>] [--watch]`
 ///
 /// Writes a main library plus one part file per locale (ARB / gen-l10n style).
 library;
 
+import 'dart:async';
 import 'dart:io';
 
 import 'package:path/path.dart' as p;
 import 'package:sway/src/codegen/config.dart';
 import 'package:sway/src/codegen/emitter.dart';
 import 'package:sway/src/codegen/schema_diff.dart';
+import 'package:sway/src/format/exceptions.dart';
 import 'package:sway/src/format/locale_file.dart';
+import 'package:sway/src/format/validator.dart';
 
 void main(List<String> arguments) {
   var configPath = 'lib/i18n/sway.config.json';
   String? inputOverride;
   String? outputOverride;
+  var watch = false;
 
   for (var i = 0; i < arguments.length; i++) {
     switch (arguments[i]) {
@@ -26,6 +30,8 @@ void main(List<String> arguments) {
         if (i + 1 < arguments.length) outputOverride = arguments[++i];
       case '--config':
         if (i + 1 < arguments.length) configPath = arguments[++i];
+      case '--watch':
+        watch = true;
       case '--help':
       case '-h':
         _printUsage();
@@ -74,19 +80,40 @@ void main(List<String> arguments) {
     exit(1);
   }
 
-  final files = dir
-      .listSync()
-      .whereType<File>()
-      .where((f) => f.path.endsWith('.sway.json'))
-      .toList()
-    ..sort((a, b) => a.path.compareTo(b.path));
+  final ok = _generate(dir, effectiveConfig);
+  if (!watch) {
+    if (!ok) exit(1);
+    return;
+  }
+
+  stdout.writeln('Watching ${dir.path} for changes. Press Ctrl+C to stop.');
+  Timer? debounce;
+  dir.watch().listen((event) {
+    if (!event.path.endsWith('.sway.json')) return;
+    debounce?.cancel();
+    debounce = Timer(
+      const Duration(milliseconds: 250),
+      () => _generate(dir, effectiveConfig),
+    );
+  });
+}
+
+/// Runs one generation pass. Prints the problem and returns `false` on failure.
+bool _generate(Directory dir, SwayConfig config) {
+  final files =
+      dir
+          .listSync()
+          .whereType<File>()
+          .where((f) => f.path.endsWith('.sway.json'))
+          .toList()
+        ..sort((a, b) => a.path.compareTo(b.path));
 
   if (files.isEmpty) {
     stderr.writeln(
       'Error: No .sway.json files found in ${dir.path}\n'
       'Create locale files like en.sway.json, ar.sway.json first.',
     );
-    exit(1);
+    return false;
   }
 
   final parsed = <ParsedLocaleFile>[];
@@ -95,14 +122,17 @@ void main(List<String> arguments) {
       parsed.add(ParsedLocaleFile.load(file.path));
     } catch (e) {
       stderr.writeln('Error parsing ${file.path}: $e');
-      exit(1);
+      return false;
     }
   }
 
-  final result = SchemaDiff.compare(
-    parsed,
-    baseLocale: effectiveConfig.baseLocale,
-  );
+  final ValidationResult result;
+  try {
+    result = SchemaDiff.compare(parsed, baseLocale: config.baseLocale);
+  } on SwayValidationException catch (e) {
+    stderr.writeln('Error: ${e.message}');
+    return false;
+  }
   for (final w in result.warnings) {
     stdout.writeln('Warning: $w');
   }
@@ -110,22 +140,24 @@ void main(List<String> arguments) {
     for (final e in result.errors) {
       stderr.writeln('Error: $e');
     }
-    exit(1);
+    return false;
   }
 
-  final emitted = SwayEmitter.emit(parsed, config: effectiveConfig);
+  final outputFile = config.outputFile;
+  final emitted = SwayEmitter.emit(parsed, config: config);
   final outDir = Directory(p.dirname(outputFile))..createSync(recursive: true);
   final mainBase = p.basename(outputFile);
   final stem = mainBase.endsWith('.g.dart')
       ? mainBase.substring(0, mainBase.length - '.g.dart'.length)
       : p.basenameWithoutExtension(mainBase);
 
-  // Remove stale per-locale parts from previous runs.
+  // Remove stale per-locale parts from previous runs, never hand-written files.
   for (final file in outDir.listSync().whereType<File>()) {
     final name = p.basename(file.path);
     if (name.startsWith('${stem}_') &&
         name.endsWith('.g.dart') &&
-        !emitted.files.containsKey(name)) {
+        !emitted.files.containsKey(name) &&
+        file.readAsStringSync().startsWith(SwayEmitter.header)) {
       file.deleteSync();
     }
   }
@@ -138,9 +170,8 @@ void main(List<String> arguments) {
   for (final name in emitted.files.keys.where((k) => k != mainBase)) {
     stdout.writeln('  + $name');
   }
-  stdout.writeln(
-    'Locales: ${parsed.map((f) => f.languageCode).join(', ')}',
-  );
+  stdout.writeln('Locales: ${parsed.map((f) => f.languageCode).join(', ')}');
+  return true;
 }
 
 void _printUsage() {
@@ -158,6 +189,9 @@ void _printUsage() {
   );
   stdout.writeln(
     '  --output <file>   Main output Dart file (default: from config)',
+  );
+  stdout.writeln(
+    '  --watch           Regenerate when a .sway.json file changes',
   );
   stdout.writeln('  -h, --help        Show this help');
   stdout.writeln();

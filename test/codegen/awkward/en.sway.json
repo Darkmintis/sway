@@ -1,0 +1,36 @@
+{
+  "body": "Line one\nLine two\r\nLine three",
+  "size": "{n}px",
+  "names": "{name}s and {name}_x",
+  "quotes": "it's $5 \\ \"ok\" ${x} */ {name}",
+  "price": "${price}",
+  "hello": "Hello {name}",
+  "items": {
+    "=0": "none",
+    "=1": "a single item",
+    "=3": "three items",
+    "one": "{count}st",
+    "other": "{count} items"
+  },
+  "files": {
+    "zero": "no files",
+    "one": "{count} file",
+    "other": "{count} files"
+  },
+  "onlyOther": {
+    "other": "x{count}y"
+  },
+  "a": {
+    "b": {
+      "c": "ab"
+    }
+  },
+  "aB": {
+    "d": "aB"
+  },
+  "title": "lower",
+  "Title": {
+    "sub": "upper"
+  },
+  "emptyNs": {}
+}

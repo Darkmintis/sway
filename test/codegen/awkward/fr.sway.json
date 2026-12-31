@@ -1,0 +1,7 @@
+{
+  "hello": "Bonjour {name}",
+  "files": {
+    "one": "{count} fichier",
+    "other": "{count} fichiers"
+  }
+}

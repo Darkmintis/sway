@@ -18,7 +18,16 @@ const Set<String> kRtlLanguageCodes = {
   'ckb', // Kurdish (Sorani)
 };
 
-/// Returns `true` if [languageCode] is a known RTL language.
+/// Returns `true` if [languageCode] is written right to left.
+///
+/// Accepts plain codes (`ar`) and codes with a script or region (`ar_EG`,
+/// `pa-Arab`).
 bool isRtlLanguage(String languageCode) {
-  return kRtlLanguageCodes.contains(languageCode.toLowerCase());
+  final parts = languageCode.toLowerCase().split(RegExp('[_-]'));
+  if (parts.length > 1) {
+    final second = parts[1];
+    if (second == 'arab' || second == 'hebr') return true;
+    if (second == 'latn' || second == 'cyrl') return false;
+  }
+  return kRtlLanguageCodes.contains(parts.first);
 }

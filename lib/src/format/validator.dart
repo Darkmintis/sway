@@ -4,7 +4,9 @@ library;
 import 'dart:io';
 
 import 'exceptions.dart';
+import 'identifiers.dart';
 import 'locale_file.dart';
+import 'locale_id.dart';
 import 'plural_rules.dart';
 
 /// Validates a set of parsed locale files against the Sway format rules.
@@ -27,7 +29,8 @@ class SwayValidator {
       );
     }
 
-    final base = baseLocale ?? localeFiles.first.languageCode;
+    final requested = baseLocale ?? localeFiles.first.languageCode;
+    final base = SwayLocaleId.tryParse(requested)?.code ?? requested;
     final baseFile = localeFiles.firstWhere(
       (f) => f.languageCode == base,
       orElse: () => throw SwayValidationException(
@@ -39,19 +42,24 @@ class SwayValidator {
     final errors = <String>[];
     final warnings = <String>[];
     final baseKeys = _flattenKeys(baseFile.data);
+    final codes = {for (final f in localeFiles) f.languageCode};
 
-    // Validate base locale file key names
-    _validateKeyNames(baseFile, errors);
-
-    // Validate base locale has no duplicate keys
-    _validateNoDuplicateKeys(baseFile, errors);
-
-    // Validate each non-base locale
+    final seen = <String, String>{};
     for (final file in localeFiles) {
-      if (file.languageCode == base) continue;
+      final other = seen[file.languageCode];
+      if (other != null) {
+        errors.add(
+          '${file.languageCode}: defined by two files: $other and '
+          '${file.filePath}',
+        );
+      }
+      seen[file.languageCode] = file.filePath;
 
-      _validateKeyNames(file, errors);
+      _validateEntries(file, file.data, '', codes, errors);
       _validateNoDuplicateKeys(file, errors);
+      _validatePluralCategories(file, file.data, '', errors, warnings);
+
+      if (file.languageCode == base) continue;
 
       final localeKeys = _flattenKeys(file.data);
 
@@ -65,24 +73,18 @@ class SwayValidator {
       }
 
       // Check for missing keys (warning)
-      final missingKeys = <String>[];
-      for (final key in baseKeys) {
-        if (!localeKeys.contains(key)) {
-          missingKeys.add(key);
-        }
-      }
+      final missingKeys = [
+        for (final key in baseKeys)
+          if (!localeKeys.contains(key)) key,
+      ];
       if (missingKeys.isNotEmpty) {
         warnings.add(
           '${file.languageCode}: missing keys: ${missingKeys.join(', ')}',
         );
       }
+
+      _validateAgainstBase(file, baseFile, baseKeys, errors);
     }
-
-    // Validate placeholders across locales
-    _validatePlaceholders(localeFiles, baseFile, errors);
-
-    // Validate plural categories across locales
-    _validatePluralCategories(localeFiles, errors, warnings);
 
     return ValidationResult(
       isValid: errors.isEmpty,
@@ -91,13 +93,62 @@ class SwayValidator {
     );
   }
 
-  /// Validates that all keys are valid Dart identifiers.
-  static void _validateKeyNames(ParsedLocaleFile file, List<String> errors) {
-    final invalidKeys = _findInvalidKeys(file.data, '');
-    for (final key in invalidKeys) {
-      errors.add(
-        '${file.languageCode}: invalid key "$key" — must match ^[a-zA-Z][a-zA-Z0-9_]*\$',
-      );
+  /// Checks key names, value types and placeholder names.
+  static void _validateEntries(
+    ParsedLocaleFile file,
+    Map<String, dynamic> data,
+    String prefix,
+    Set<String> localeCodes,
+    List<String> errors,
+  ) {
+    for (final entry in data.entries) {
+      final key = entry.key;
+      final value = entry.value;
+      final path = prefix.isEmpty ? key : '$prefix.$key';
+
+      var reason = invalidKeyReason(key, isRoot: prefix.isEmpty);
+      if (reason == null && prefix.isEmpty && localeCodes.contains(key)) {
+        reason =
+            'is also a locale code, so it clashes with '
+            'SwayTranslations.$key';
+      }
+      if (reason != null) {
+        errors.add('${file.languageCode}: invalid key "$path" — $reason');
+      }
+
+      if (value is String) {
+        _validatePlaceholderNames(file, path, value, errors);
+      } else if (value is Map<String, dynamic>) {
+        if (isPluralMap(value)) {
+          for (final form in value.values) {
+            _validatePlaceholderNames(file, path, form as String, errors);
+          }
+        } else {
+          _validateEntries(file, value, path, localeCodes, errors);
+        }
+      } else {
+        errors.add(
+          '${file.languageCode}: key "$path" must be a string or an object, '
+          'got ${value is List ? 'a list' : value}',
+        );
+      }
+    }
+  }
+
+  static void _validatePlaceholderNames(
+    ParsedLocaleFile file,
+    String path,
+    String value,
+    List<String> errors,
+  ) {
+    for (final name in placeholdersIn(value)) {
+      final reason = invalidPlaceholderReason(name);
+      if (reason != null) {
+        errors.add(
+          '${file.languageCode}: key "$path" has invalid placeholder '
+          '{$name} — $reason',
+        );
+      }
     }
   }
 
@@ -106,121 +157,112 @@ class SwayValidator {
     ParsedLocaleFile file,
     List<String> errors,
   ) {
-    try {
-      final content = File(file.filePath).readAsStringSync();
-      final duplicates = ParsedLocaleFile.detectDuplicateKeys(content);
-      for (final key in duplicates) {
-        errors.add(
-          '${file.languageCode}: duplicate key "$key" defined multiple times',
-        );
-      }
-    } catch (_) {
-      // File already parsed successfully, skip re-read errors
+    final source = File(file.filePath);
+    // Files built in memory have nothing to scan.
+    if (!source.existsSync()) return;
+    for (final key in ParsedLocaleFile.detectDuplicateKeys(
+      source.readAsStringSync(),
+    )) {
+      errors.add(
+        '${file.languageCode}: duplicate key "$key" defined multiple times',
+      );
     }
   }
 
-  /// Validates that placeholders exist in every locale's translation of a key.
-  static void _validatePlaceholders(
-    List<ParsedLocaleFile> localeFiles,
+  /// The base locale fixes each member's signature, so translations must fit it.
+  static void _validateAgainstBase(
+    ParsedLocaleFile file,
     ParsedLocaleFile baseFile,
+    Set<String> baseKeys,
     List<String> errors,
   ) {
-    final baseKeys = _flattenKeys(baseFile.data);
-
     for (final key in baseKeys) {
       final baseValue = _resolveValue(baseFile.data, key);
-      if (baseValue is! String) continue;
+      final value = _resolveValue(file.data, key);
+      if (value == null) continue;
 
-      final basePlaceholders = _extractPlaceholders(baseValue);
-      if (basePlaceholders.isEmpty) continue;
+      final basePlural = baseValue is Map<String, dynamic>;
+      final plural = value is Map<String, dynamic>;
+      if (basePlural != plural) {
+        errors.add(
+          '${file.languageCode}: key "$key" is '
+          '${plural ? 'a plural or object' : 'a string'} but the base locale '
+          'has ${basePlural ? 'a plural' : 'a string'}',
+        );
+        continue;
+      }
 
-      for (final file in localeFiles) {
-        final value = _resolveValue(file.data, key);
-        if (value is! String) continue;
+      final expected = _allPlaceholders(baseValue);
+      final actual = _allPlaceholders(value);
+      if (basePlural) expected.add('count');
 
-        final localePlaceholders = _extractPlaceholders(value);
-        for (final placeholder in basePlaceholders) {
-          if (!localePlaceholders.contains(placeholder)) {
-            errors.add(
-              '${file.languageCode}: key "$key" is missing placeholder '
-              '{$placeholder} (present in base locale)',
-            );
-          }
+      for (final name in actual.difference(expected)) {
+        errors.add(
+          '${file.languageCode}: key "$key" has placeholder {$name} that the '
+          'base locale does not have',
+        );
+      }
+      // Plural forms may leave a placeholder out ("one item").
+      if (!basePlural) {
+        for (final name in expected.difference(actual)) {
+          errors.add(
+            '${file.languageCode}: key "$key" is missing placeholder '
+            '{$name} (present in base locale)',
+          );
         }
       }
     }
+  }
+
+  static Set<String> _allPlaceholders(Object? value) {
+    if (value is String) return placeholdersIn(value);
+    if (value is Map<String, dynamic>) {
+      return {
+        for (final form in value.values)
+          if (form is String) ...placeholdersIn(form),
+      };
+    }
+    return {};
   }
 
   /// Validates plural categories are valid for each locale.
   static void _validatePluralCategories(
-    List<ParsedLocaleFile> localeFiles,
+    ParsedLocaleFile file,
+    Map<String, dynamic> data,
+    String prefix,
     List<String> errors,
     List<String> warnings,
   ) {
-    for (final file in localeFiles) {
-      final allKeys = _flattenKeys(file.data);
-      for (final key in allKeys) {
-        final value = _resolveValue(file.data, key);
-        if (value is! Map<String, dynamic>) continue;
-
-        // Check if this is a plural object
-        final isPlural = value.keys.every(
-          (k) =>
-              k == 'zero' ||
-              k == 'one' ||
-              k == 'two' ||
-              k == 'few' ||
-              k == 'many' ||
-              k == 'other',
-        );
-        if (!isPlural) continue;
-
-        // Validate 'other' is always present
-        if (!value.containsKey('other')) {
-          errors.add(
-            '${file.languageCode}: plural key "$key" is missing mandatory "other" category',
-          );
-          continue;
-        }
-
-        // Unsupported categories are warnings — they are never selected at runtime.
-        final supported = supportedCategories(file.languageCode);
-        for (final category in value.keys) {
-          final categoryEnum = PluralCategory.values.firstWhere(
-            (c) => c.name == category,
-            orElse: () => PluralCategory.other,
-          );
-          if (!supported.contains(categoryEnum)) {
-            warnings.add(
-              '${file.languageCode}: plural key "$key" has category "$category" '
-              'which is not selected by this locale\'s CLDR rules',
-            );
-          }
-        }
-      }
-    }
-  }
-
-  /// Finds keys that don't match the valid Dart identifier pattern.
-  static List<String> _findInvalidKeys(
-    Map<String, dynamic> data,
-    String prefix,
-  ) {
-    final invalid = <String>[];
-    final validPattern = RegExp(r'^[a-zA-Z][a-zA-Z0-9_]*$');
-
     for (final entry in data.entries) {
-      final fullPath = prefix.isEmpty ? entry.key : '$prefix.${entry.key}';
-      if (!validPattern.hasMatch(entry.key)) {
-        invalid.add(fullPath);
+      final value = entry.value;
+      if (value is! Map<String, dynamic>) continue;
+      final path = prefix.isEmpty ? entry.key : '$prefix.${entry.key}';
+      if (!isPluralMap(value)) {
+        _validatePluralCategories(file, value, path, errors, warnings);
+        continue;
       }
-      if (entry.value is Map<String, dynamic>) {
-        invalid.addAll(
-          _findInvalidKeys(entry.value as Map<String, dynamic>, fullPath),
+
+      if (!value.containsKey('other')) {
+        errors.add(
+          '${file.languageCode}: plural key "$path" is missing mandatory '
+          '"other" category',
         );
+        continue;
+      }
+
+      // Unsupported categories are warnings — they are never selected.
+      // `zero` and `=N` match their number in every locale.
+      final supported = supportedCategories(file.languageCode);
+      for (final category in const ['one', 'two', 'few', 'many']) {
+        if (!value.containsKey(category)) continue;
+        if (!supported.contains(PluralCategory.values.byName(category))) {
+          warnings.add(
+            '${file.languageCode}: plural key "$path" has category '
+            '"$category" which is not selected by this locale\'s CLDR rules',
+          );
+        }
       }
     }
-    return invalid;
   }
 
   /// Flattens nested map keys into dot-separated paths.
@@ -232,13 +274,9 @@ class SwayValidator {
     final keys = <String>{};
     for (final entry in data.entries) {
       final fullPath = prefix.isEmpty ? entry.key : '$prefix.${entry.key}';
-      if (entry.value is Map<String, dynamic>) {
-        final sub = entry.value as Map<String, dynamic>;
-        if (_isPluralMap(sub)) {
-          keys.add(fullPath);
-        } else {
-          keys.addAll(_flattenKeys(sub, fullPath));
-        }
+      final value = entry.value;
+      if (value is Map<String, dynamic> && !isPluralMap(value)) {
+        keys.addAll(_flattenKeys(value, fullPath));
       } else {
         keys.add(fullPath);
       }
@@ -246,35 +284,14 @@ class SwayValidator {
     return keys;
   }
 
-  static bool _isPluralMap(Map<String, dynamic> value) {
-    if (value.isEmpty) return false;
-    return value.keys.every(
-      (k) =>
-          k == 'zero' ||
-          k == 'one' ||
-          k == 'two' ||
-          k == 'few' ||
-          k == 'many' ||
-          k == 'other',
-    );
-  }
-
   /// Resolves a dot-separated key path to its value.
-  static dynamic _resolveValue(Map<String, dynamic> data, String keyPath) {
-    final parts = keyPath.split('.');
-    dynamic current = data;
-    for (final part in parts) {
+  static Object? _resolveValue(Map<String, dynamic> data, String keyPath) {
+    Object? current = data;
+    for (final part in keyPath.split('.')) {
       if (current is! Map<String, dynamic>) return null;
       current = current[part];
     }
     return current;
-  }
-
-  /// Extracts `{placeholder}` names from a string.
-  static Set<String> _extractPlaceholders(String value) {
-    return RegExp(
-      r'\{(\w+)\}',
-    ).allMatches(value).map((m) => m.group(1)!).toSet();
   }
 }
 

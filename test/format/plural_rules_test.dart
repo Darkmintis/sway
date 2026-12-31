@@ -50,7 +50,28 @@ void main() {
         expect(resolvePlural('ar', 2), PluralCategory.two);
         expect(resolvePlural('ar', 3), PluralCategory.few);
         expect(resolvePlural('ar', 11), PluralCategory.many);
-        expect(resolvePlural('ar', 100), PluralCategory.many);
+        expect(resolvePlural('ar', 100), PluralCategory.other);
+        expect(resolvePlural('ar', 103), PluralCategory.few);
+        expect(resolvePlural('ar', 111), PluralCategory.many);
+      });
+
+      test('Ukrainian, Czech and Lithuanian use their own rules', () {
+        expect(resolvePlural('uk', 2), PluralCategory.few);
+        expect(resolvePlural('uk', 5), PluralCategory.many);
+        expect(resolvePlural('cs', 2), PluralCategory.few);
+        expect(resolvePlural('lt', 2), PluralCategory.few);
+      });
+
+      test('zero is "one" in French and Brazilian Portuguese', () {
+        expect(resolvePlural('fr', 0), PluralCategory.one);
+        expect(resolvePlural('pt', 0), PluralCategory.one);
+        expect(resolvePlural('pt_PT', 0), PluralCategory.other);
+      });
+
+      test('region and script codes use their language rules', () {
+        expect(resolvePlural('ar_EG', 3), PluralCategory.few);
+        expect(resolvePlural('ar-EG', 0), PluralCategory.zero);
+        expect(supportedCategories('ru_RU'), contains(PluralCategory.many));
       });
 
       test('Russian: slavic plural rules', () {

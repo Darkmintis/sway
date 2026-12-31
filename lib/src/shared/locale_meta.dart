@@ -1,6 +1,8 @@
 /// Locale metadata for Sway's internal use.
 library;
 
+import '../format/rtl_table.dart';
+
 /// Metadata about a locale used by the overlay and codegen.
 class SwayLocaleMeta {
   /// The language code (e.g. `en`, `ar`, `pt_BR`).
@@ -26,14 +28,9 @@ class SwayLocaleMeta {
   }) {
     return SwayLocaleMeta(
       languageCode: languageCode,
-      isRtl: _isRtl(languageCode),
+      isRtl: isRtlLanguage(languageCode),
       displayName: displayName ?? _defaultDisplayName(languageCode),
     );
-  }
-
-  static bool _isRtl(String code) {
-    const rtlCodes = {'ar', 'he', 'fa', 'ur', 'ps', 'sd', 'yi', 'dv', 'ckb'};
-    return rtlCodes.contains(code.toLowerCase());
   }
 
   static String _defaultDisplayName(String code) {
@@ -66,7 +63,14 @@ class SwayLocaleMeta {
       'vi': 'Tiếng Việt',
       'id': 'Bahasa Indonesia',
     };
-    return names[code] ?? code;
+    final normalized = code.replaceAll('-', '_');
+    final exact = names[normalized];
+    if (exact != null) return exact;
+    // `pt_PT` → `Português (PT)`.
+    final parts = normalized.split('_');
+    final language = names[parts.first];
+    if (language == null || parts.length == 1) return code;
+    return '$language (${parts.sublist(1).join(', ')})';
   }
 
   @override

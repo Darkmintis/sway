@@ -1,0 +1,10 @@
+{
+  "files": {
+    "zero": "لا",
+    "one": "واحد",
+    "two": "اثنان",
+    "few": "{count} قليل",
+    "many": "{count} كثير",
+    "other": "{count}"
+  }
+}
