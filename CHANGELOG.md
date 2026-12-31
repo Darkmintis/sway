@@ -2,6 +2,17 @@
 
 All notable changes to this project will be documented in this file.
 
+## [Unreleased]
+
+### Fixed
+
+- `ParsedLocaleFile.load` now reads the locale correctly from paths that use
+  forward slashes on Windows.
+
+### Changed
+
+- Example and docs sample data use the Darkmintis name.
+
 ## [0.3.1] - 2026-09-29
 
 ### Changed

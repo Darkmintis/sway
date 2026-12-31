@@ -9,7 +9,12 @@ void main() {
   final migrateBin = p.join(root, 'bin', 'migrate.dart');
 
   Future<ProcessResult> runMigrate(List<String> args) {
-    return Process.run('dart', ['run', migrateBin, ...args]);
+    // `dart` is a batch file on Windows, so it needs a shell there.
+    return Process.run(
+      'dart',
+      ['run', migrateBin, ...args],
+      runInShell: Platform.isWindows,
+    );
   }
 
   group('migrate CLI', () {

@@ -76,7 +76,8 @@ void main() {
         }
         expect(
           entry.value,
-          equals(golden.readAsStringSync()),
+          // Git may check goldens out with CRLF on Windows.
+          equals(golden.readAsStringSync().replaceAll('\r\n', '\n')),
           reason: entry.key,
         );
       }

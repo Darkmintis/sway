@@ -4,6 +4,8 @@ library;
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:path/path.dart' as p;
+
 import 'exceptions.dart';
 
 /// Represents a parsed Sway locale file.
@@ -74,7 +76,7 @@ class ParsedLocaleFile {
   ///
   /// `en.sway.json` → `en`, `ar.sway.json` → `ar`.
   static String _extractLanguageCode(String path) {
-    final basename = path.split(Platform.pathSeparator).last;
+    final basename = p.basename(path);
     final parts = basename.split('.');
     if (parts.length < 3 ||
         parts.last != 'json' ||
